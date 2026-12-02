@@ -35,13 +35,13 @@ export function PartidosIntlKpis() {
         label="BP Emitido"
         value={data.bpEmitido}
         variant="green"
-        hint="Partidos emitidos por Basquetpass: suma de la columna 'BP Emitido' de las filas 'Total' mensuales, en las ligas y países filtrados."
+        hint="Partidos emitidos por Basket.tv: suma de la columna 'BP Emitido' de las filas 'Total' mensuales, en las ligas y países filtrados."
       />
       <KpiCard
         label="BP Producido"
         value={data.bpProducido}
         variant="green"
-        hint="Partidos producidos por Basquetpass. Suma la columna 'BP Producido' más las columnas propias de cada liga que cuentan como producción BP (sin TV, offtube, envíos de señal, Sportian, Synergy)."
+        hint="Partidos producidos por Basket.tv. Suma la columna 'BP Producido' más las columnas propias de cada liga que cuentan como producción BP (sin TV, offtube, envíos de señal, Sportian, Synergy)."
       />
       <KpiCard
         label="Externo Producido"

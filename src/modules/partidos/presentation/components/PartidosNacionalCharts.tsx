@@ -18,7 +18,7 @@ export function PartidosNacionalWeeklyChart() {
   if (isLoading || !data) return <ChartSkeleton height={H} />;
   const labels = data.map((p) => `${p.monthYear} · ${p.weekRange}`);
   return (
-    <Card title="Semanal" hint="Partidos por semana según las filas semanales de la hoja Ligas Argentinas (excluye las filas 'Total'), sumando las ligas filtradas. TyC y DirectTV solo se cargan para la LNB; BP es lo emitido por Basquetpass.">
+    <Card title="Semanal" hint="Partidos por semana según las filas semanales de la hoja Ligas Argentinas (excluye las filas 'Total'), sumando las ligas filtradas. TyC y DirectTV solo se cargan para la LNB; BP es lo emitido por Basket.tv.">
       <LineChart
         labels={labels}
         series={[
@@ -38,7 +38,7 @@ export function PartidosNacionalMonthlyChart() {
   if (isLoading || !data) return <ChartSkeleton height={H} />;
   const labels = data.map((p) => p.monthYear);
   return (
-    <Card title="Mensual" hint="Partidos por mes según la fila 'Total' de cada mes en la hoja, sumando las ligas filtradas. TyC y DirectTV solo se cargan para la LNB; BP es lo emitido por Basquetpass.">
+    <Card title="Mensual" hint="Partidos por mes según la fila 'Total' de cada mes en la hoja, sumando las ligas filtradas. TyC y DirectTV solo se cargan para la LNB; BP es lo emitido por Basket.tv.">
       <LineChart
         labels={labels}
         series={[

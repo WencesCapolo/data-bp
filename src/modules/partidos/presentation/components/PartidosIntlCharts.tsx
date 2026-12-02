@@ -37,7 +37,7 @@ export function PartidosIntlMonthlyChart() {
   if (isLoading || !data) return <ChartSkeleton height={H} />;
   const labels = data.map((p) => p.monthYear);
   return (
-    <Card title="Mensual" hint="Partidos por mes según la fila 'Total' de cada mes en la hoja, sumando países y ligas filtrados. Argentina y Fuera solo existen en las competiciones FIBA; BP Emitido es lo emitido por Basquetpass.">
+    <Card title="Mensual" hint="Partidos por mes según la fila 'Total' de cada mes en la hoja, sumando países y ligas filtrados. Argentina y Fuera solo existen en las competiciones FIBA; BP Emitido es lo emitido por Basket.tv.">
       <LineChart
         labels={labels}
         series={[
