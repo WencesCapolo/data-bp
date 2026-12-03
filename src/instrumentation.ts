@@ -17,7 +17,8 @@ export async function register(): Promise<void> {
 }
 
 // Every error Next catches on the server (pages, route handlers, actions, proxy)
-// goes to basket-telemetry, with the request id of the line withRequestLog wrote.
+// goes to basket-telemetry, with the request id of the line withRequestLog wrote
+// and the digest the browser's error boundary reports for the same failure.
 // reportServerError only queues, so nothing waits here. Errors a handler catches
 // itself are reported where it catches them (serverError, the syncs): see
 // docs/telemetry.md.
@@ -27,5 +28,6 @@ export const onRequestError: Instrumentation.onRequestError = (err, request, con
     route: context.routePath,
     route_type: context.routeType,
     request_id: requestIdOf(err),
+    digest: (err as { digest?: string }).digest,
   });
 };
