@@ -11,6 +11,7 @@
 // the source has been dark instead.
 import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { missingAllReportDays } from '@basket/core/services/allReportCoverage';
 
 for (const line of readFileSync('.env', 'utf8').split('\n')) {
   const m = line.match(/^([A-Z_][A-Z0-9_]*)=(.*)$/);
@@ -22,6 +23,8 @@ const STALE_HOURS = Number(process.env.ALERT_STALE_HOURS ?? '48');
 const RENOTIFY_HOURS = Number(process.env.ALERT_RENOTIFY_HOURS ?? '24');
 const TO = process.env.ALERT_EMAIL_TO ?? '';
 const STATE_FILE = process.env.ALERT_STATE_FILE ?? '.alert-sync-state.json';
+
+const MP_LOOKBACK_DAYS = 7;
 
 const MP_PLATFORM = 0;
 const STRIPE_PLATFORM = 4;
@@ -77,6 +80,26 @@ function newestFileAge(dir: string): Date | null {
   } catch {
     return null;
   }
+}
+
+/** Records the check as failing in `next`; true when it is time to mail again. */
+function keepFiring(id: string, prior: Fired | undefined, next: Record<string, Fired>): boolean {
+  const now = new Date().toISOString();
+  const notify = !prior || hoursSince(new Date(prior.lastNotifiedAt)) >= RENOTIFY_HOURS;
+  next[id] = { since: prior?.since ?? now, lastNotifiedAt: notify ? now : prior!.lastNotifiedAt };
+  return notify;
+}
+
+/** The inbox and its `done/` folder, where ingested files go. */
+function inboxFileNames(dir: string): string[] {
+  const list = (d: string) => {
+    try {
+      return readdirSync(d);
+    } catch {
+      return [];
+    }
+  };
+  return [...list(dir), ...list(join(dir, 'done'))];
 }
 
 async function main() {
@@ -179,12 +202,8 @@ async function main() {
         continue;
       }
 
-      const since = prior?.since ?? new Date().toISOString();
-      const notifiedHoursAgo = prior ? hoursSince(new Date(prior.lastNotifiedAt)) : Infinity;
-      const shouldNotify = notifiedHoursAgo >= RENOTIFY_HOURS;
-
-      next[c.id] = { since, lastNotifiedAt: shouldNotify ? new Date().toISOString() : prior!.lastNotifiedAt };
-      if (!shouldNotify) continue;
+      if (!keepFiring(c.id, prior, next)) continue;
+      const { since } = next[c.id];
 
       const dark = c.lastGood ? fmtHours(hoursSince(c.lastGood)) : 'never synced';
       outbox.push({
@@ -200,6 +219,49 @@ async function main() {
           'quote here. For the cause: sudo pm2 logs analytics --err --lines 200',
         ].join('\n'),
       });
+    }
+
+    // A fresh inbox can still hide a lost day: MP never retries a missed
+    // upload, and the next day's file resets the inbox age above.
+    if (inbox) {
+      const released = (await db.execute(
+        sql`SELECT DISTINCT to_char((available_at AT TIME ZONE 'America/Argentina/Buenos_Aires')::date, 'YYYY-MM-DD') AS day
+              FROM basket_gateway_movements
+             WHERE platform = ${sql.raw(String(MP_PLATFORM))}
+               AND available_at > now() - interval '${sql.raw(String(MP_LOOKBACK_DAYS + 3))} days'`,
+      )) as unknown as { day: string }[];
+      const missing = missingAllReportDays({
+        fileNames: inboxFileNames(inbox),
+        releasedDays: new Set(released.map((r) => r.day)),
+        now: new Date(),
+        lookbackDays: MP_LOOKBACK_DAYS,
+      });
+      const id = 'mp:daily';
+      const prior = state[id];
+
+      if (missing.length === 0) {
+        if (prior) {
+          outbox.push({
+            subject: '[data-bp] RECOVERED: MercadoPago ALLReports complete again',
+            text: `Every day of the last ${MP_LOOKBACK_DAYS} has its ALLReport.\nWas missing since: ${prior.since}`,
+          });
+        }
+      } else if (keepFiring(id, prior, next)) {
+        outbox.push({
+          subject: `[data-bp] MercadoPago ALLReport missing for ${missing.join(', ')}`,
+          text: [
+            `No ALLReport covers ${missing.join(', ')} (Buenos Aires days), and no movement released on those days is in the database.`,
+            'MP does not retry a missed upload: Cashflow will fold those days into the next credit.',
+            '',
+            'Recover each day by asking MP for the report again (the account config uploads it to the inbox):',
+            '  POST https://api.mercadopago.com/v1/account/settlement_report',
+            '  {"begin_date":"<day>T03:00:00Z","end_date":"<day+1>T02:59:59Z"}',
+            'then run a sync, and undo the Cashflow Liquidación that covered the missing day.',
+            '',
+            `Missing since (first detected): ${next[id].since}`,
+          ].join('\n'),
+        });
+      }
     }
 
     if (Object.keys(next).length === 0) {
