@@ -131,6 +131,23 @@ describe('MercadoPagoAllTransactionsExport movements', () => {
     expect(back).toMatchObject({ type: 'REFUND', netAmount: -900 });
   });
 
+  it('breaks each movement into what the payer paid, the commission and the withholding', async () => {
+    // Cashflow computes the IVA on the gross, which the net alone can't give back.
+    const [charge, back] = await movementsOf(`${HEADER_WITH_DATES}\n${settlement}\n${refund}\n`);
+
+    expect(charge).toMatchObject({ grossAmount: 1000, feeAmount: 60, taxAmount: 40, netAmount: 900 });
+    expect(back).toMatchObject({ grossAmount: -1000, feeAmount: -60, taxAmount: -40, netAmount: -900 });
+  });
+
+  it('takes the coupon off the gross: the payer paid the price minus the discount', async () => {
+    const withCoupon =
+      '2026-10-01T10:00:00.000-03:00,2026-10-01T10:00:05.000-03:00,2026-10-15T10:00:05.000-03:00,' +
+      `7003,SETTLEMENT,1000.00,ARS,-30.00,"[{}]",-20.00,"[{}]",[{"amount":"-500.00","coupon_type":"coupon"}],450.00`;
+    const [m] = await movementsOf(`${HEADER_WITH_DATES}\n${withCoupon}\n`);
+
+    expect(m).toMatchObject({ grossAmount: 500, feeAmount: 30, taxAmount: 20, netAmount: 450 });
+  });
+
   it('dates a sale by when its money is released, not by when it was charged', async () => {
     const [charge] = await movementsOf(`${HEADER_WITH_DATES}\n${settlement}\n`);
 

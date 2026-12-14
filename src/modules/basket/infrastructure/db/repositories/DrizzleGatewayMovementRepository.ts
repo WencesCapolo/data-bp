@@ -15,6 +15,9 @@ function toDbValues(m: GatewayMovementProps) {
     type: m.type,
     currency: m.currency,
     netAmount: m.netAmount.toFixed(2),
+    grossAmount: m.grossAmount?.toFixed(2) ?? null,
+    feeAmount: m.feeAmount?.toFixed(2) ?? null,
+    taxAmount: m.taxAmount?.toFixed(2) ?? null,
     occurredAt: m.occurredAt,
     availableAt: m.availableAt,
     payoutId: m.payoutId,
@@ -44,6 +47,10 @@ implements IGatewayMirrorRepository<GatewayMovementProps> {
             payoutId: sql`COALESCE(excluded.payout_id, ${basketGatewayMovements.payoutId})`,
             // Stripe rows first stored the refund's own id; a re-read names its Pago.
             platformPaymentId: sql`COALESCE(excluded.platform_payment_id, ${basketGatewayMovements.platformPaymentId})`,
+            // Rows stored before the breakdown existed get it when their file is re-read.
+            grossAmount: sql`COALESCE(excluded.gross_amount, ${basketGatewayMovements.grossAmount})`,
+            feeAmount: sql`COALESCE(excluded.fee_amount, ${basketGatewayMovements.feeAmount})`,
+            taxAmount: sql`COALESCE(excluded.tax_amount, ${basketGatewayMovements.taxAmount})`,
             syncedAt: sql`NOW()`,
           },
         });

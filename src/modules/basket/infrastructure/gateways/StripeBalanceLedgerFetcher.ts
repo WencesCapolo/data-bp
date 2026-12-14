@@ -100,6 +100,9 @@ function toMovement(bt: StripeBalanceTransaction): GatewayMovementProps {
     netAmount: fromMinorUnits(bt.net, bt.currency),
     occurredAt: new Date(bt.created * 1000),
     availableAt: bt.available_on ? new Date(bt.available_on * 1000) : null,
+    grossAmount: null,
+    feeAmount: null,
+    taxAmount: null,
     payoutId: null,
   };
 }
