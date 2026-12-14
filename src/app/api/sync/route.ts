@@ -7,7 +7,7 @@ import { pagosUploadIntake } from '@basket/infrastructure/upload/PagosUploadInta
 import { runPartidosSync } from '@partidos/infrastructure/sync/composeSyncPartidos';
 import { DrizzlePartidosSyncStateRepository } from '@partidos/infrastructure/db/repositories/DrizzlePartidosSyncStateRepository';
 import { getSessionUser } from '@/lib/auth/getSessionUser';
-import { internalBypass } from '@/lib/api/uploadRequest';
+import { internalTokenMatches, syncTokenMatches } from '@/lib/auth/tokens';
 import { scrubMessage } from 'basket-tv-telemetry';
 import { addFields } from 'basket-tv-telemetry/log';
 import { scrubErrorFields, telemetry } from '@/lib/telemetry';
@@ -29,11 +29,6 @@ const SyncBodySchema = z.object({
   windowFrom: z.string().datetime().nullish(),
   windowTo: z.string().datetime().nullish(),
 });
-
-function tokenMatches(req: NextRequest): boolean {
-  const expected = process.env.SYNC_TOKEN;
-  return Boolean(expected) && req.headers.get('x-sync-token') === expected;
-}
 
 export const GET = withRequestLog('/api/sync', async (): Promise<NextResponse> => {
   const basketRepo = new DrizzleSyncStateRepository();
@@ -76,7 +71,7 @@ export const GET = withRequestLog('/api/sync', async (): Promise<NextResponse> =
 export const POST = withRequestLog('/api/sync', async (req: NextRequest): Promise<NextResponse> => {
   // Either an Analyst with an analytics Acceso (any Nivel, per docs/adr/0004) or the
   // automation token. The token path stays so schedulers keep working.
-  const byToken = tokenMatches(req) || internalBypass(req);
+  const byToken = syncTokenMatches(req.headers) || internalTokenMatches(req.headers);
   const user = byToken ? null : await getSessionUser();
   if (!byToken && !user) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });

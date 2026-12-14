@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionCookie } from 'better-auth/cookies';
 import { publicRequestUrl, resolveProxyRedirect } from '@/lib/auth/proxy-redirect';
+import { isAllowedWrite } from '@/lib/auth/same-origin';
+import { internalTokenMatches, syncTokenMatches } from '@/lib/auth/tokens';
 import { authEnv } from '@/lib/env';
 
 const PUBLIC_API = new Set(['/api/basket/sync']);
@@ -11,30 +13,29 @@ const PUBLIC_API = new Set(['/api/basket/sync']);
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
-  // Sync POST is protected by x-sync-token header, not session.
+  // Sync POST is protected by x-sync-token header, not session; the route
+  // refuses every POST when SYNC_TOKEN is unset.
   if (pathname.startsWith('/api/basket/sync')) return NextResponse.next();
   if (PUBLIC_API.has(pathname)) return NextResponse.next();
 
   // Automation bypass for /api/sync: the route authenticates the same header
   // itself, so this only lets the request reach it. A session is equally
-  // sufficient — this is an extra door, not the only one.
-  const syncToken = process.env.SYNC_TOKEN;
-  if (syncToken && req.headers.get('x-sync-token') === syncToken) {
-    return NextResponse.next();
-  }
-
-  // Internal/smoke bypass: only honored when NODE_ENV !== 'production'
-  // and INTERNAL_API_TOKEN is set + matches the header.
-  const internal = process.env.INTERNAL_API_TOKEN;
-  if (
-    process.env.NODE_ENV !== 'production' &&
-    internal &&
-    req.headers.get('x-internal-token') === internal
-  ) {
+  // sufficient — this is an extra door, not the only one. The internal token
+  // is the smoke scripts' and is never honoured in production.
+  if (syncTokenMatches(req.headers) || internalTokenMatches(req.headers)) {
     return NextResponse.next();
   }
 
   const requestUrl = publicRequestUrl({ requestUrl: req.url, host: req.headers.get('host') });
+  const writeAllowed = isAllowedWrite({
+    method: req.method,
+    origin: req.headers.get('origin'),
+    secFetchSite: req.headers.get('sec-fetch-site'),
+    requestUrl,
+  });
+  if (pathname.startsWith('/api/') && !writeAllowed) {
+    return NextResponse.json({ error: 'forbidden_origin' }, { status: 403 });
+  }
   const decision = resolveProxyRedirect({
     hasSessionCookie: Boolean(getSessionCookie(req)),
     requestUrl,

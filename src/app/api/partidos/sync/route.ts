@@ -7,6 +7,7 @@ import type { PartidosSyncStateDTO } from '@partidos/core/dtos/PartidosSyncDTO';
 import { scrubMessage } from 'basket-tv-telemetry';
 import { telemetry } from '@/lib/telemetry';
 import { withRequestLog } from 'basket-tv-telemetry/next';
+import { rejectWithoutSyncToken } from '@/lib/api/syncAuth';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -33,13 +34,8 @@ export const GET = withRequestLog('/api/partidos/sync', async (): Promise<NextRe
 });
 
 export const POST = withRequestLog('/api/partidos/sync', async (req: NextRequest): Promise<NextResponse> => {
-  const expected = process.env.SYNC_TOKEN;
-  if (expected) {
-    const got = req.headers.get('x-sync-token');
-    if (got !== expected) {
-      return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-    }
-  }
+  const rejected = rejectWithoutSyncToken(req);
+  if (rejected) return rejected;
 
   if (inFlight) {
     return NextResponse.json(

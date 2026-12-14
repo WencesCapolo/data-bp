@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { scrubMessage } from 'basket-tv-telemetry';
 import { withRequestLog } from 'basket-tv-telemetry/next';
+import { rejectWithoutSyncToken } from '@/lib/api/syncAuth';
 import { runLoggedSync } from '@basket/infrastructure/sync/runLoggedSync';
 import { scrubErrorFields } from '@/lib/telemetry';
 import { DrizzleSyncStateRepository } from '@basket/infrastructure/db/repositories/DrizzleSyncStateRepository';
@@ -30,13 +31,8 @@ export const GET = withRequestLog('/api/basket/sync', async () => {
 });
 
 export const POST = withRequestLog('/api/basket/sync', async (req: NextRequest) => {
-  const expected = process.env.SYNC_TOKEN;
-  if (expected) {
-    const got = req.headers.get('x-sync-token');
-    if (got !== expected) {
-      return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-    }
-  }
+  const rejected = rejectWithoutSyncToken(req);
+  if (rejected) return rejected;
 
   if (inFlight) {
     return NextResponse.json(

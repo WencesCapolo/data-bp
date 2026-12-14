@@ -4,6 +4,7 @@
 
 import { NextResponse, type NextRequest } from 'next/server';
 import { getSessionUser, type SessionUser } from '@/lib/auth/getSessionUser';
+import { internalTokenMatches } from '@/lib/auth/tokens';
 import {
   MAX_UPLOAD_BYTES,
   UploadTooLargeError,
@@ -11,20 +12,6 @@ import {
   sweepStagedFiles,
   type StagedFile,
 } from '@shared/lib/uploadStaging';
-
-/**
- * Mirrors the bypass in src/proxy.ts: honoured only outside production and only
- * when INTERNAL_API_TOKEN is set. Used by the smoke scripts, and deliberately
- * NOT a second production credential.
- */
-export function internalBypass(req: NextRequest): boolean {
-  const token = process.env.INTERNAL_API_TOKEN;
-  return (
-    process.env.NODE_ENV !== 'production' &&
-    !!token &&
-    req.headers.get('x-internal-token') === token
-  );
-}
 
 export type UploadActor =
   | { kind: 'analyst'; user: SessionUser }
@@ -41,7 +28,7 @@ export async function authorizeUpload(
 ): Promise<UploadActor | null> {
   const user = await getSessionUser();
   if (user) return { kind: 'analyst', user };
-  if (internalBypass(req)) return { kind: 'automation', name: automationName };
+  if (internalTokenMatches(req.headers)) return { kind: 'automation', name: automationName };
   return null;
 }
 
