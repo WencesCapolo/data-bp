@@ -125,6 +125,11 @@ function toMovement(id: string, row: Record<string, string>): GatewayMovementPro
         .map((c) => (c ?? '').trim().toUpperCase())
         .find(Boolean) ?? 'ARS',
     netAmount: net,
+    // The file states each part in the account frame (fee and withholding
+    // negative on a sale); stored as charged, so `gross − fee − tax = net`.
+    grossAmount: round2(num(row.transaction_amount) + couponTotal(row.operation_tags)),
+    feeAmount: round2(-num(row.fee_amount)),
+    taxAmount: round2(-num(row.taxes_amount)),
     occurredAt: parseDate(row.transaction_date),
     availableAt: availableAt(row),
     payoutId: null,

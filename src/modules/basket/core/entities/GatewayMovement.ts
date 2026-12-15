@@ -21,6 +21,14 @@ export interface GatewayMovementProps {
   currency: string;
   /** Signed in the account frame: what the movement did to the balance. */
   netAmount: number;
+  /** What the payer paid, coupons applied: positive for a sale, negative for a
+   *  refund. With `feeAmount` and `taxAmount`, `gross − fee − tax = net`. Null
+   *  where the Provider does not break the movement down (Stripe's ledger). */
+  grossAmount: number | null;
+  /** The commission charged; negative when a reversal credits it back. */
+  feeAmount: number | null;
+  /** Tax withheld at source (IIBB in MercadoPago); negative when it comes back. */
+  taxAmount: number | null;
   occurredAt: Date | null;
   /** When the movement reaches the available balance (a sale's release, a late
    *  refund's own day), or null when the Provider has not scheduled it. */
